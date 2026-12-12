@@ -49,7 +49,7 @@ export function createYouTube(opts: { env: Env; runId: number; fetchFn?: typeof 
   const now = opts.now ?? (() => new Date());
   const budget = opts.budget ?? new Budget(1000);
   const day = kstDate(now());
-  const state = { unitsUsed: 0, rawKeys: [] as string[], quotaHit: false };
+  const state = { unitsUsed: 0, flushedUnits: 0, rawKeys: [] as string[], quotaHit: false };
   const raw: RawEntry[] = [];
   let ctx: Promise<{ limit: number; usedBefore: number }> | null = null;
   const loadCtx = () =>
@@ -83,11 +83,12 @@ export function createYouTube(opts: { env: Env; runId: number; fetchFn?: typeof 
   }
 
   async function flush(): Promise<void> {
-    if (state.unitsUsed > 0) await addUsage(env.DB, day, { ytUnits: state.unitsUsed });
+    const pending = state.unitsUsed - state.flushedUnits;
+    if (pending > 0) await addUsage(env.DB, day, { ytUnits: pending });
+    state.flushedUnits = state.unitsUsed;
     if (state.quotaHit) await setUnitsAtLeast(env.DB, day, (await loadCtx()).limit);
     const key = await archiveRaw(env.DATA, day, runId, raw.splice(0));
     if (key) state.rawKeys.push(key);
-    state.unitsUsed = 0;
   }
 
   function checkIds(ids: string[]) {
