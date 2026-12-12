@@ -3,20 +3,32 @@ import type { Env } from "./env";
 import { admin } from "./api/admin";
 import { channels } from "./api/channels";
 import { exportsApi } from "./api/exports";
-import { requireApiToken } from "./auth";
 import { groups } from "./api/groups";
 import { keywords } from "./api/keywords";
+import { overview } from "./api/overview";
+import { settingsApi } from "./api/settings";
+import { status } from "./api/status";
+import { videos } from "./api/videos";
+import { authApi, requireApiToken, screenAuth } from "./auth";
 import { runScheduled } from "./jobs/scheduler";
 
 export const app = new Hono<{ Bindings: Env }>();
 
 app.get("/api/health", (c) => c.json({ ok: true }));
+app.route("/api", authApi); // /api/login, /api/logout (인증 없이)
+
+app.use("/api/admin/*", requireApiToken);
+app.route("/api/admin", admin);
+
+app.use("/api/*", screenAuth);
 app.route("/api/channels", channels);
 app.route("/api/keywords", keywords);
 app.route("/api/groups", groups);
 app.route("/api/exports", exportsApi);
-app.use("/api/admin/*", requireApiToken);
-app.route("/api/admin", admin);
+app.route("/api/videos", videos);
+app.route("/api/overview", overview);
+app.route("/api/status", status);
+app.route("/api/settings", settingsApi);
 
 async function scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
   ctx.waitUntil(runScheduled(env, new Date(controller.scheduledTime)));
