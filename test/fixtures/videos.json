@@ -1,0 +1,26 @@
+{
+  "kind": "youtube#videoListResponse",
+  "items": [
+    {
+      "id": "vid00000001",
+      "snippet": { "channelId": "UCaaaaaaaaaaaaaaaaaaaaaa", "title": "제주 3일 여행", "publishedAt": "2026-12-11T00:00:00Z", "tags": ["제주", "여행"],
+        "thumbnails": { "high": { "url": "https://i.ytimg.com/vi/vid00000001/hqdefault.jpg" } } },
+      "contentDetails": { "duration": "PT45S" },
+      "statistics": { "viewCount": "450000", "likeCount": "12000", "commentCount": "300" }
+    },
+    {
+      "id": "vid00000002",
+      "snippet": { "channelId": "UCaaaaaaaaaaaaaaaaaaaaaa", "title": "좋아요 숨김", "publishedAt": "2026-12-10T00:00:00Z",
+        "thumbnails": { "high": { "url": "https://i.ytimg.com/vi/vid00000002/hqdefault.jpg" } } },
+      "contentDetails": { "duration": "PT12M3S" },
+      "statistics": { "viewCount": "1000" }
+    },
+    {
+      "id": "vid00000003",
+      "snippet": { "channelId": "UCaaaaaaaaaaaaaaaaaaaaaa", "title": "라이브 예정", "publishedAt": "2026-12-12T00:00:00Z", "liveBroadcastContent": "upcoming",
+        "thumbnails": { "default": { "url": "https://i.ytimg.com/vi/vid00000003/default.jpg" } } },
+      "contentDetails": { "duration": "P0D" },
+      "statistics": {}
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "kind": "youtube#searchListResponse",
+  "items": [
+    { "id": { "kind": "youtube#video", "videoId": "vid00000001" }, "snippet": { "channelId": "UCaaaaaaaaaaaaaaaaaaaaaa" } }
+  ]
+}

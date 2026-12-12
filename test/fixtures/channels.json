@@ -1,0 +1,17 @@
+{
+  "kind": "youtube#channelListResponse",
+  "items": [
+    {
+      "id": "UCaaaaaaaaaaaaaaaaaaaaaa",
+      "snippet": { "title": "여행채널A", "customUrl": "@travela", "thumbnails": { "default": { "url": "https://yt3.ggpht.com/a.jpg" } } },
+      "statistics": { "subscriberCount": "32000", "hiddenSubscriberCount": false, "videoCount": "120" },
+      "contentDetails": { "relatedPlaylists": { "uploads": "UUaaaaaaaaaaaaaaaaaaaaaa" } }
+    },
+    {
+      "id": "UCbbbbbbbbbbbbbbbbbbbbbb",
+      "snippet": { "title": "쇼핑채널B", "customUrl": "@shopb", "thumbnails": { "default": { "url": "https://yt3.ggpht.com/b.jpg" } } },
+      "statistics": { "hiddenSubscriberCount": true, "videoCount": "50" },
+      "contentDetails": { "relatedPlaylists": { "uploads": "UUbbbbbbbbbbbbbbbbbbbbbb" } }
+    }
+  ]
+}

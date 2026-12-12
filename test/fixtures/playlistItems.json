@@ -1,0 +1,8 @@
+{
+  "kind": "youtube#playlistItemListResponse",
+  "items": [
+    { "contentDetails": { "videoId": "vid00000001", "videoPublishedAt": "2026-12-11T00:00:00Z" } },
+    { "contentDetails": { "videoId": "vid00000002", "videoPublishedAt": "2026-12-10T00:00:00Z" } },
+    { "contentDetails": { "videoId": "vid00000003", "videoPublishedAt": "2026-12-12T00:00:00Z" } }
+  ]
+}
