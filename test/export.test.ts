@@ -100,3 +100,17 @@ describe("rebuild", () => {
     expect(ok.status).toBe(200);
   });
 });
+
+describe("rebuild safety", () => {
+  it("does not overwrite newer views with an older archive", async () => {
+    await env.DB.prepare(
+      `INSERT INTO videos (id, external_id, channel_id, title, url, published_at, is_short, views, first_seen_at, last_fetched_at, found_via)
+       VALUES ('youtube:rv2','rv2','youtube:UCa','x','u','2026-12-01T00:00:00Z',1,500,'2026-12-01T00:00:00Z','2099-01-01T00:00:00Z','pool')`,
+    ).run();
+    await env.DATA.put("raw/youtube/2026-12-02/00000006.json", JSON.stringify({ runId: 6, day: "2026-12-02", entries: [
+      { kind: "videos", params: {}, body: { items: [{ id: "rv2", snippet: { channelId: "UCa", title: "x", publishedAt: "2026-12-01T00:00:00Z" }, contentDetails: { duration: "PT20S" }, statistics: { viewCount: "77" } }] } },
+    ] }));
+    await rebuildFromR2(env, {});
+    expect((await env.DB.prepare("SELECT views FROM videos WHERE id='youtube:rv2'").first<any>()).views).toBe(500);
+  });
+});

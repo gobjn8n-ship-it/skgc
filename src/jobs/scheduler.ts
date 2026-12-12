@@ -21,7 +21,7 @@ export const JOBS: Job[] = [
   { name: "refreshStats", everyHours: null, youtube: true, run: refreshStats },
   { name: "channelInfo", everyHours: 24, youtube: true, run: channelInfo },
   { name: "seedSearch", everyHours: null, youtube: true, run: seedSearch },
-  { name: "medians", everyHours: 24, youtube: false, run: medians },
+  { name: "medians", everyHours: null, youtube: false, run: medians },
   { name: "hotScore", everyHours: 6, youtube: false, run: hotScore },
   { name: "cleanup", everyHours: 24, youtube: false, run: cleanup },
   { name: "dailyExport", everyHours: null, youtube: false, run: dailyExport },

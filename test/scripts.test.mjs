@@ -25,3 +25,22 @@ test("workerVars keeps only worker keys and drops empty ones", () => {
   const v = workerVars({ YOUTUBE_API_KEY: "k", API_TOKEN: "t", CLOUDFLARE_API_TOKEN: "secret", N8N_API_KEY: "n", AUTH_ENABLED: "false", SESSION_SECRET: "" });
   assert.deepEqual(v, { YOUTUBE_API_KEY: "k", API_TOKEN: "t", AUTH_ENABLED: "false" });
 });
+
+import { parseD1List, withTempSecrets } from "../scripts/lib/env.mjs";
+import { existsSync, readFileSync } from "node:fs";
+
+test("parseD1List ignores wrangler warnings around the JSON", () => {
+  const out = '▲ [WARNING] new version available [1.2.3]\n[\n  {"name":"other","uuid":"x"},\n  {"name":"hot-video-db","uuid":"u1"}\n]\n';
+  assert.equal(parseD1List(out, "hot-video-db"), "u1");
+  assert.equal(parseD1List("[]", "hot-video-db"), undefined);
+});
+
+test("withTempSecrets removes the file even when the command fails", () => {
+  const path = "test/.tmp-secrets.json";
+  assert.throws(() => withTempSecrets(path, { A: "1" }, () => { throw new Error("boom"); }), /boom/);
+  assert.equal(existsSync(path), false);
+});
+
+test("wrangler.toml does not pin AUTH_ENABLED (a plain deploy must not turn login off)", () => {
+  assert.equal(/AUTH_ENABLED/.test(readFileSync("wrangler.toml", "utf8")), false);
+});

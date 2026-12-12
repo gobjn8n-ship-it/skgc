@@ -40,16 +40,22 @@ describe("client", () => {
     expect(yt.unitsUsed).toBe(1);
     await yt.flush();
     expect((await getUsage(env.DB, day)).yt_units).toBe(1);
-    const obj: any = await (await env.DATA.get(`raw/youtube/${day}/7.json`))!.json();
+    const obj: any = await (await env.DATA.get(`raw/youtube/${day}/00000007.json`))!.json();
     expect(obj.entries.map((e: any) => e.kind)).toEqual(["videos"]);
     expect(f.calls[0].searchParams.get("key")).toBe("test-key");
+  });
+  it("raw keys are zero-padded so they sort in run order", async () => {
+    const yt = createYouTube({ env, runId: 99, fetchFn: fakeYouTube().fn, now: () => now });
+    await yt.videos(["a"]);
+    await yt.flush();
+    expect(yt.rawKeys).toEqual([`raw/youtube/${day}/00000099.json`]);
   });
   it("several calls go into one R2 object", async () => {
     const yt = createYouTube({ env, runId: 8, fetchFn: fakeYouTube().fn, now: () => now });
     await yt.videos(["a"]);
     await yt.channels({ id: ["UCa"] });
     await yt.flush();
-    expect(yt.rawKeys).toEqual([`raw/youtube/${day}/8.json`]);
+    expect(yt.rawKeys).toEqual([`raw/youtube/${day}/00000008.json`]);
   });
   it("budget exhausted → BudgetExhaustedError without fetching", async () => {
     const f = fakeYouTube();

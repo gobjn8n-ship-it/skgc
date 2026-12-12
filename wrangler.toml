@@ -20,6 +20,3 @@ bucket_name = "hot-video-data"
 
 [triggers]
 crons = ["*/15 * * * *"]
-
-[vars]
-AUTH_ENABLED = "false"

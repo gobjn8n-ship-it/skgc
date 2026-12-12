@@ -26,7 +26,7 @@ export async function rebuildFromR2(
     const vids = data.entries.filter((e: any) => e.kind === "videos").flatMap((e: any) => e.body?.items ?? []);
     const chans = data.entries.filter((e: any) => e.kind === "channels").flatMap((e: any) => e.body?.items ?? []);
     if (vids.length) {
-      await upsertVideos(env.DB, vids.map((v: any) => normalizeVideo(v, settings.short_max_sec, now)), "pool", now);
+      await upsertVideos(env.DB, vids.map((v: any) => normalizeVideo(v, settings.short_max_sec, now)), "pool", now, { onlyIfNewer: true });
       videos += vids.length;
     }
     if (chans.length) await updateChannelInfo(env.DB, chans.map(normalizeChannel), now);

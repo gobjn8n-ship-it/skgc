@@ -60,11 +60,17 @@ export async function getChannelStatuses(db: D1Database, ids: string[]): Promise
 }
 
 /** 영상 저장. 새 영상은 first_seen_at과 다음 기록 시각을 정하고, 기존 영상은 정보와 통계만 갱신한다. */
-export function upsertVideos(db: D1Database, rows: VideoRow[], foundVia: "pool" | "seed", nowIso: string): Promise<D1Result> {
+export function upsertVideos(
+  db: D1Database,
+  rows: VideoRow[],
+  foundVia: "pool" | "seed",
+  nowIso: string,
+  opts: { onlyIfNewer?: boolean } = {},
+): Promise<D1Result> {
   const data = rows.map((r) => ({
     ...r,
     next_snapshot_at: r.published_at ? nextSnapshotAt(r.published_at, nowIso) : null,
-    last_fetched_at: r.views === null ? null : nowIso,
+    last_fetched_at: nowIso,
   }));
   return db
     .prepare(
@@ -79,7 +85,8 @@ export function upsertVideos(db: D1Database, rows: VideoRow[], foundVia: "pool" 
          published_at = COALESCE(excluded.published_at, videos.published_at),
          duration_sec = excluded.duration_sec, is_short = excluded.is_short, tags = excluded.tags,
          views = COALESCE(excluded.views, videos.views), likes = excluded.likes, comments = excluded.comments,
-         last_fetched_at = COALESCE(excluded.last_fetched_at, videos.last_fetched_at)`,
+         last_fetched_at = COALESCE(excluded.last_fetched_at, videos.last_fetched_at)
+       ${opts.onlyIfNewer ? "WHERE videos.last_fetched_at IS NULL OR julianday(excluded.last_fetched_at) > julianday(videos.last_fetched_at)" : ""}`,
     )
     .bind(JSON.stringify(data), nowIso, foundVia)
     .run();
@@ -131,6 +138,7 @@ export function insertSnapshots(db: D1Database, rows: SnapshotInput[], nowIso: s
         `UPDATE videos SET
            next_snapshot_at = CASE
              WHEN published_at IS NULL THEN NULL
+             WHEN views IS NULL THEN ${SQL_ISO("?2, '+3 hours'")}
              WHEN (julianday(?2) - julianday(published_at)) * 24 < 48 THEN ${SQL_ISO("?2, '+3 hours'")}
              WHEN (julianday(?2) - julianday(published_at)) * 24 < 168 THEN ${SQL_ISO("?2, '+24 hours'")}
              ELSE NULL END,

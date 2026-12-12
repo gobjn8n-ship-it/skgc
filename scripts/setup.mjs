@@ -1,18 +1,22 @@
 // 한 번 실행으로 Cloudflare D1·R2 생성 → 테이블 → 비밀값 → 배포 → n8n 워크플로 등록.
 // 다시 실행해도 안전하다(이미 있는 것은 그대로 쓴다).
 import { spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync, unlinkSync } from "node:fs";
-import { missingRequired, readEnvFile, setEnvValue, workerVars } from "./lib/env.mjs";
+import { readFileSync, writeFileSync } from "node:fs";
+import { missingRequired, parseD1List, readEnvFile, setEnvValue, withTempSecrets, workerVars } from "./lib/env.mjs";
 
 const DB_NAME = "hot-video-db";
 const BUCKET = "hot-video-data";
 const REQUIRED = ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "YOUTUBE_API_KEY", "API_TOKEN"];
 
 const step = (n, msg) => console.log(`\n[${n}/7] ${msg}`);
+class SetupError extends Error {}
 const fail = (msg) => {
-  console.error(`\n✖ ${msg}`);
-  process.exit(1);
+  throw new SetupError(msg);
 };
+process.on("uncaughtException", (e) => {
+  console.error(`\n✖ ${e instanceof SetupError ? e.message : e.stack || e}`);
+  process.exit(1);
+});
 
 let env = readEnvFile(".env");
 if (!env) fail(".env 파일이 없습니다. `cp .env.example .env` 후 값을 채우고 다시 실행하세요.");
@@ -27,16 +31,12 @@ function wrangler(args, { input, allowFail = false } = {}) {
   const r = spawnSync("npx", ["wrangler", ...args], { env: childEnv, input, encoding: "utf8" });
   const out = `${r.stdout || ""}${r.stderr || ""}`;
   if (r.status !== 0 && !allowFail) fail(`wrangler ${args.join(" ")} 실패:\n${out}`);
-  return { ok: r.status === 0, out };
+  return { ok: r.status === 0, out, stdout: r.stdout || "" };
 }
 
 // 1) D1
 step(1, `D1 데이터베이스 ${DB_NAME}`);
-const findDb = () => {
-  const { out } = wrangler(["d1", "list", "--json"]);
-  const json = out.slice(out.indexOf("["), out.lastIndexOf("]") + 1);
-  return (JSON.parse(json || "[]").find((d) => d.name === DB_NAME) || {}).uuid;
-};
+const findDb = () => parseD1List(wrangler(["d1", "list", "--json"]).stdout, DB_NAME);
 let dbId = findDb();
 if (!dbId) {
   wrangler(["d1", "create", DB_NAME]);
@@ -73,7 +73,7 @@ if (env.N8N_BASE_URL && !env.N8N_WEBHOOK_URL) {
   env = readEnvFile(".env");
   console.log(`  N8N_WEBHOOK_URL=${hook} 를 .env 에 기록했습니다`);
 }
-const dep = wrangler(["deploy", "--var", `AUTH_ENABLED:${env.AUTH_ENABLED === "true" ? "true" : "false"}`]);
+const dep = wrangler(["deploy"]);
 const url = (dep.out.match(/https:\/\/[\w.-]+\.workers\.dev/) || [])[0];
 if (url) {
   setEnvValue(".env", "WORKER_URL", url);
@@ -82,14 +82,9 @@ if (url) {
 
 // 6) 비밀값(배포된 Worker에 등록해야 하므로 배포 다음에)
 step(6, "비밀값 등록");
-const { AUTH_ENABLED: _auth, ...secrets } = workerVars(env);
-const tmp = ".secrets.tmp.json";
-writeFileSync(tmp, JSON.stringify(secrets));
-try {
-  wrangler(["secret", "bulk", tmp]);
-} finally {
-  unlinkSync(tmp);
-}
+// AUTH_ENABLED도 비밀값으로 올린다(wrangler.toml에 두면 일반 배포 때 값이 되돌아감)
+const secrets = { ...workerVars(env), AUTH_ENABLED: env.AUTH_ENABLED === "true" ? "true" : "false" };
+withTempSecrets(".secrets.tmp.json", secrets, (tmp) => wrangler(["secret", "bulk", tmp]));
 console.log(`  등록: ${Object.keys(secrets).join(", ")}`);
 
 // 7) n8n

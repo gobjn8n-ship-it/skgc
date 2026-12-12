@@ -86,7 +86,7 @@ describe("run record", () => {
     await runScheduled(env, T0, { fetchFn: fakeYouTube().fn });
     const run = await env.DB.prepare("SELECT yt_units, r2_keys FROM runs WHERE kind='cron'").first<any>();
     expect(run.yt_units).toBeGreaterThan(0);
-    expect(JSON.parse(run.r2_keys)).toEqual(["raw/youtube/2026-12-12/" + (await env.DB.prepare("SELECT id FROM runs WHERE kind='cron'").first<any>()).id + ".json"]);
+    expect(JSON.parse(run.r2_keys)).toEqual(["raw/youtube/2026-12-12/" + String((await env.DB.prepare("SELECT id FROM runs WHERE kind='cron'").first<any>()).id).padStart(8, "0") + ".json"]);
   });
 });
 
@@ -101,5 +101,29 @@ describe("invalid API key", () => {
     const run = await env.DB.prepare("SELECT status, error FROM runs WHERE kind='cron'").first<any>();
     expect(run.status).toBe("failed");
     expect(run.error).toMatch(/API key/);
+  });
+});
+
+describe("review fixes", () => {
+  it("medians are computed for a channel added after today's medians run", async () => {
+    await addChannel("UCaaaaaaaaaaaaaaaaaaaaaa");
+    await runScheduled(env, T0, { fetchFn: fakeYouTube().fn });
+    await addChannel("UCbbbbbbbbbbbbbbbbbbbbbb", { playlist: "UUbbb" });
+    // 두 번째 채널의 영상(별도 ID)
+    const f = fakeYouTube([
+      (u) => (u.searchParams.get("playlistId") === "UUbbb" ? { body: { items: [{ contentDetails: { videoId: "bvid1", videoPublishedAt: "2026-12-11T00:00:00Z" } }, { contentDetails: { videoId: "bvid2", videoPublishedAt: "2026-12-11T00:00:00Z" } }] } } : undefined),
+      (u) => (u.pathname.endsWith("videos") && u.searchParams.get("id")?.includes("bvid1") ? { body: { items: ["bvid1", "bvid2"].map((id, i) => ({ id, snippet: { channelId: "UCbbbbbbbbbbbbbbbbbbbbbb", title: id, publishedAt: "2026-12-11T00:00:00Z" }, contentDetails: { duration: "PT30S" }, statistics: { viewCount: String(100 * (i + 1)) } })) } } : undefined),
+    ]);
+    await runScheduled(env, plus(0.25), { fetchFn: f.fn });
+    const ch = await env.DB.prepare("SELECT median_views FROM channels WHERE id='youtube:UCbbbbbbbbbbbbbbbbbbbbbb'").first<any>();
+    expect(ch.median_views).toBe(150);
+  });
+
+  it("upcoming streams without views are not re-fetched every run", async () => {
+    await addChannel("UCaaaaaaaaaaaaaaaaaaaaaa");
+    await runScheduled(env, T0, { fetchFn: fakeYouTube().fn });
+    const f = fakeYouTube();
+    await runScheduled(env, plus(0.25), { fetchFn: f.fn });
+    expect(f.calls.filter((u) => u.pathname.endsWith("videos"))).toHaveLength(0);
   });
 });
