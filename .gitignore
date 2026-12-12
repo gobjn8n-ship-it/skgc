@@ -1,0 +1,11 @@
+# 비밀값 파일 (절대 커밋하지 않음)
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+
+# 빌드/의존성
+node_modules/
+.wrangler/
+dist/
