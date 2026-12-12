@@ -7,6 +7,9 @@ import { trackMeta } from "../lib/usage";
 import { BudgetExhaustedError, createYouTube, QuotaExceededError } from "../youtube/client";
 import { channelInfo } from "./channelInfo";
 import { checkChannels } from "./checkChannels";
+import { cleanup } from "./cleanup";
+import { dailyExport } from "./dailyExport";
+import { hotScore } from "./hotScore";
 import { medians } from "./medians";
 import { refreshStats } from "./refreshStats";
 import { seedSearch } from "./seedSearch";
@@ -19,6 +22,9 @@ export const JOBS: Job[] = [
   { name: "channelInfo", everyHours: 24, youtube: true, run: channelInfo },
   { name: "seedSearch", everyHours: null, youtube: true, run: seedSearch },
   { name: "medians", everyHours: 24, youtube: false, run: medians },
+  { name: "hotScore", everyHours: 6, youtube: false, run: hotScore },
+  { name: "cleanup", everyHours: 24, youtube: false, run: cleanup },
+  { name: "dailyExport", everyHours: null, youtube: false, run: dailyExport },
 ];
 
 export async function runScheduled(env: Env, nowDate: Date, opts: { fetchFn?: typeof fetch; jobs?: Job[] } = {}): Promise<{ ran: string[]; runId: number }> {
