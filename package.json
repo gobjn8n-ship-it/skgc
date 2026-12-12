@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node scripts/dev-vars.mjs && wrangler dev",
-    "test": "vitest run",
+    "dev": "node scripts/dev-vars.mjs && wrangler dev --test-scheduled",
+    "test": "vitest run && node --test test/scripts.test.mjs",
     "setup": "node scripts/setup.mjs",
     "rebuild": "node scripts/rebuild.mjs",
     "deploy": "wrangler deploy",

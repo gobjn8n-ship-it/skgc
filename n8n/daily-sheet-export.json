@@ -1,0 +1,43 @@
+{
+  "name": "핫 영상 파인더 - 매일 시트 기록",
+  "nodes": [
+    {
+      "parameters": { "httpMethod": "POST", "path": "hot-video-daily", "responseMode": "onReceived", "options": {} },
+      "id": "b1f0c7a0-0001-4c1e-9f00-000000000001",
+      "name": "Worker 웹훅",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "webhookId": "hot-video-daily"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body ?? $input.first().json;\nconst rows = body.top ?? [];\nreturn rows.map((r) => ({ json: {\n  수집일: body.date,\n  그룹: r.group ?? '',\n  채널: r.channel ?? '',\n  제목: r.title ?? '',\n  주소: r.url ?? '',\n  게시일: r.published_at ?? '',\n  조회수: r.views ?? '',\n  구독자: r.subscribers ?? '',\n  '구독자 대비': r.views_per_sub == null ? '' : Number(r.views_per_sub.toFixed(2)),\n  '채널 평균 대비': r.channel_ratio == null ? '' : Number(r.channel_ratio.toFixed(2)),\n  '시간당 조회수': r.views_per_hour == null ? '' : Math.round(r.views_per_hour),\n  '24시간 증가': r.growth_24h ?? '',\n  '핫 점수': r.hot_score == null ? '' : Number(r.hot_score.toFixed(3)),\n  쇼츠: r.is_short ? 'Y' : 'N'\n} }));"
+      },
+      "id": "b1f0c7a0-0002-4c1e-9f00-000000000002",
+      "name": "행으로 펼치기",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [240, 0]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": { "__rl": true, "mode": "url", "value": "" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Sheet1" },
+        "columns": { "mappingMode": "autoMapInputData", "value": {} },
+        "options": {}
+      },
+      "id": "b1f0c7a0-0003-4c1e-9f00-000000000003",
+      "name": "Google Sheets에 추가",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [480, 0]
+    }
+  ],
+  "connections": {
+    "Worker 웹훅": { "main": [[{ "node": "행으로 펼치기", "type": "main", "index": 0 }]] },
+    "행으로 펼치기": { "main": [[{ "node": "Google Sheets에 추가", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" }
+}

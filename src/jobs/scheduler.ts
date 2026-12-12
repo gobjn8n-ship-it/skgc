@@ -4,7 +4,7 @@ import { Budget } from "../lib/budget";
 import { getSettings } from "../lib/settings";
 import { hoursBetween, kstDate } from "../lib/time";
 import { trackMeta } from "../lib/usage";
-import { BudgetExhaustedError, createYouTube, QuotaExceededError } from "../youtube/client";
+import { BudgetExhaustedError, ConfigError, createYouTube, QuotaExceededError } from "../youtube/client";
 import { channelInfo } from "./channelInfo";
 import { checkChannels } from "./checkChannels";
 import { cleanup } from "./cleanup";
@@ -59,7 +59,7 @@ export async function runScheduled(env: Env, nowDate: Date, opts: { fetchFn?: ty
       if (job.everyHours !== null) finished.push({ key: `state:last:${job.name}`, value: now });
     } catch (e) {
       ran.push(job.name);
-      if (e instanceof QuotaExceededError || e instanceof BudgetExhaustedError) ytBlocked = true;
+      if (e instanceof QuotaExceededError || e instanceof BudgetExhaustedError || e instanceof ConfigError) ytBlocked = true;
       if (!(e instanceof BudgetExhaustedError)) firstError ??= `${job.name}: ${e instanceof Error ? e.message : String(e)}`;
     }
   }

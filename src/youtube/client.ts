@@ -31,6 +31,14 @@ export interface YouTube {
 
 const BASE = "https://www.googleapis.com/youtube/v3/";
 
+/** API 키가 잘못됐거나 API가 꺼져 있음. 같은 실행에서 더 호출하지 않는다. */
+export class ConfigError extends Error {
+  constructor(msg: string) {
+    super(msg);
+    this.name = "ConfigError";
+  }
+}
+
 /** 예산이 없어 호출하지 않았음을 알린다(다음 실행에서 이어서 처리). */
 export class BudgetExhaustedError extends Error {
   constructor() {
@@ -49,7 +57,7 @@ export function createYouTube(opts: { env: Env; runId: number; fetchFn?: typeof 
   const now = opts.now ?? (() => new Date());
   const budget = opts.budget ?? new Budget(1000);
   const day = kstDate(now());
-  const state = { unitsUsed: 0, flushedUnits: 0, rawKeys: [] as string[], quotaHit: false };
+  const state = { unitsUsed: 0, flushedUnits: 0, rawKeys: [] as string[], quotaHit: false, configError: null as ConfigError | null };
   const raw: RawEntry[] = [];
   let ctx: Promise<{ limit: number; usedBefore: number }> | null = null;
   const loadCtx = () =>
@@ -61,6 +69,7 @@ export function createYouTube(opts: { env: Env; runId: number; fetchFn?: typeof 
 
   async function call(kind: string, params: Record<string, string>, cost: number): Promise<any> {
     const { limit, usedBefore } = await loadCtx();
+    if (state.configError) throw state.configError;
     if (state.quotaHit || usedBefore + state.unitsUsed + cost > limit) throw new QuotaExceededError();
     if (!budget.take(1)) throw new BudgetExhaustedError();
     const url = new URL(BASE + kind);
@@ -74,6 +83,14 @@ export function createYouTube(opts: { env: Env; runId: number; fetchFn?: typeof 
       if (res.status === 403 && reasons.some((r) => r === "quotaExceeded" || r === "dailyLimitExceeded")) {
         state.quotaHit = true;
         throw new QuotaExceededError();
+      }
+      const details: string[] = (body?.error?.details ?? []).map((d: any) => d?.reason);
+      const keyProblem =
+        details.some((d) => d === "API_KEY_INVALID" || d === "SERVICE_DISABLED" || d === "API_KEY_SERVICE_BLOCKED") ||
+        reasons.some((r) => r === "keyInvalid" || r === "accessNotConfigured" || r === "forbidden" || r === "ipRefererBlocked");
+      if ((res.status === 400 || res.status === 403) && keyProblem) {
+        state.configError = new ConfigError(`YouTube API key problem: ${body?.error?.message ?? res.status}`);
+        throw state.configError;
       }
       if (res.status === 404) throw new NotFoundError(`${kind}: ${reasons.join(",") || "not found"}`);
       throw new Error(`youtube ${kind} ${res.status}: ${body?.error?.message ?? ""}`);

@@ -89,3 +89,17 @@ describe("run record", () => {
     expect(JSON.parse(run.r2_keys)).toEqual(["raw/youtube/2026-12-12/" + (await env.DB.prepare("SELECT id FROM runs WHERE kind='cron'").first<any>()).id + ".json"]);
   });
 });
+
+describe("invalid API key", () => {
+  it("stops all YouTube jobs after the first key error", async () => {
+    await addChannel("UCaaaaaaaaaaaaaaaaaaaaaa");
+    await addChannel("UCbbbbbbbbbbbbbbbbbbbbbb");
+    await env.DB.prepare("INSERT INTO keywords (keyword, active, created_at) VALUES ('x', 1, '2026-12-01T00:00:00Z')").run();
+    const f = fakeYouTube([() => ({ status: 400, body: { error: { code: 400, message: "API key not valid.", errors: [{ reason: "badRequest" }], details: [{ reason: "API_KEY_INVALID" }] } } })]);
+    await runScheduled(env, T0, { fetchFn: f.fn });
+    expect(f.calls).toHaveLength(1);
+    const run = await env.DB.prepare("SELECT status, error FROM runs WHERE kind='cron'").first<any>();
+    expect(run.status).toBe("failed");
+    expect(run.error).toMatch(/API key/);
+  });
+});
