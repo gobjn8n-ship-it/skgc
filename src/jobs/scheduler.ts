@@ -9,6 +9,7 @@ import { channelInfo } from "./channelInfo";
 import { checkChannels } from "./checkChannels";
 import { medians } from "./medians";
 import { refreshStats } from "./refreshStats";
+import { seedSearch } from "./seedSearch";
 import type { Job, JobCtx } from "./types";
 
 /** 실행 순서대로. 뒤 작업(Task 7·8)은 이 목록에 추가한다. */
@@ -16,6 +17,7 @@ export const JOBS: Job[] = [
   { name: "checkChannels", everyHours: null, youtube: true, run: checkChannels },
   { name: "refreshStats", everyHours: null, youtube: true, run: refreshStats },
   { name: "channelInfo", everyHours: 24, youtube: true, run: channelInfo },
+  { name: "seedSearch", everyHours: null, youtube: true, run: seedSearch },
   { name: "medians", everyHours: 24, youtube: false, run: medians },
 ];
 
