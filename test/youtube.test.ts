@@ -4,7 +4,8 @@ import quota from "./fixtures/quotaExceeded.json";
 import videosFx from "./fixtures/videos.json";
 import channelsFx from "./fixtures/channels.json";
 import { fakeYouTube } from "./helpers/fakeFetch";
-import { createYouTube, QuotaExceededError, NotFoundError } from "../src/youtube/client";
+import { BudgetExhaustedError, createYouTube, QuotaExceededError, NotFoundError } from "../src/youtube/client";
+import { Budget } from "../src/lib/budget";
 import { normalizeChannel, normalizeVideo } from "../src/youtube/normalize";
 import { addUsage, getUsage } from "../src/lib/usage";
 
@@ -31,26 +32,36 @@ describe("normalize", () => {
 });
 
 describe("client", () => {
-  it("videos costs 1 unit and archives raw to R2", async () => {
+  it("videos costs 1 unit and archives raw to R2 on flush", async () => {
     const f = fakeYouTube();
     const yt = createYouTube({ env, runId: 7, fetchFn: f.fn, now: () => now });
     const items = await yt.videos(["vid00000001", "vid00000002"]);
     expect(items).toHaveLength(3);
     expect(yt.unitsUsed).toBe(1);
+    await yt.flush();
     expect((await getUsage(env.DB, day)).yt_units).toBe(1);
-    expect(await env.DATA.get(`raw/youtube/${day}/7-videos.json`)).not.toBeNull();
+    const obj: any = await (await env.DATA.get(`raw/youtube/${day}/7.json`))!.json();
+    expect(obj.entries.map((e: any) => e.kind)).toEqual(["videos"]);
     expect(f.calls[0].searchParams.get("key")).toBe("test-key");
   });
-  it("second call of same kind gets suffixed key", async () => {
+  it("several calls go into one R2 object", async () => {
     const yt = createYouTube({ env, runId: 8, fetchFn: fakeYouTube().fn, now: () => now });
     await yt.videos(["a"]);
-    await yt.videos(["b"]);
-    expect(yt.rawKeys).toEqual([`raw/youtube/${day}/8-videos.json`, `raw/youtube/${day}/8-videos-2.json`]);
+    await yt.channels({ id: ["UCa"] });
+    await yt.flush();
+    expect(yt.rawKeys).toEqual([`raw/youtube/${day}/8.json`]);
+  });
+  it("budget exhausted → BudgetExhaustedError without fetching", async () => {
+    const f = fakeYouTube();
+    const yt = createYouTube({ env, runId: 14, fetchFn: f.fn, now: () => now, budget: new Budget(2) });
+    await expect(yt.videos(["a"])).rejects.toBeInstanceOf(BudgetExhaustedError);
+    expect(f.calls).toHaveLength(0);
   });
   it("search costs 100 units with fixed params", async () => {
     const f = fakeYouTube();
     const yt = createYouTube({ env, runId: 9, fetchFn: f.fn, now: () => now });
     await yt.search({ q: "제주", publishedAfter: "2026-12-05T00:00:00Z", regionCode: "KR", maxResults: 25 });
+    await yt.flush();
     expect((await getUsage(env.DB, day)).yt_units).toBe(100);
     const p = f.calls[0].searchParams;
     expect([p.get("type"), p.get("videoDuration"), p.get("order")]).toEqual(["video", "short", "viewCount"]);
@@ -66,6 +77,9 @@ describe("client", () => {
     const f = fakeYouTube([() => ({ status: 403, body: quota })]);
     const yt = createYouTube({ env, runId: 11, fetchFn: f.fn, now: () => now });
     await expect(yt.videos(["a"])).rejects.toBeInstanceOf(QuotaExceededError);
+    await expect(yt.videos(["b"])).rejects.toBeInstanceOf(QuotaExceededError);
+    expect(f.calls).toHaveLength(1);
+    await yt.flush();
     expect((await getUsage(env.DB, day)).yt_units).toBe(9000);
   });
   it("404 → NotFoundError", async () => {

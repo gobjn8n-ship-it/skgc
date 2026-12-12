@@ -1,8 +1,9 @@
 import type { Env } from "../env";
+import { Budget } from "../lib/budget";
 import { getSettings } from "../lib/settings";
 import { kstDate } from "../lib/time";
-import { addUsage, canSpendUnits, setUnitsAtLeast } from "../lib/usage";
-import { archiveRaw } from "../storage/archive";
+import { addUsage, getUsage, setUnitsAtLeast } from "../lib/usage";
+import { archiveRaw, type RawEntry } from "../storage/archive";
 
 export class QuotaExceededError extends Error {
   constructor(msg = "youtube quota exceeded") {
@@ -24,40 +25,69 @@ export interface YouTube {
   search(p: { q: string; publishedAfter: string; regionCode: string; maxResults: number }): Promise<any[]>;
   readonly unitsUsed: number;
   readonly rawKeys: string[];
+  /** 사용량과 원본을 저장한다. 작업이 끝나면(실패해도) 반드시 호출한다. */
+  flush(): Promise<void>;
 }
 
 const BASE = "https://www.googleapis.com/youtube/v3/";
 
-export function createYouTube(opts: { env: Env; runId: number; fetchFn?: typeof fetch; now?: () => Date }): YouTube {
+/** 예산이 없어 호출하지 않았음을 알린다(다음 실행에서 이어서 처리). */
+export class BudgetExhaustedError extends Error {
+  constructor() {
+    super("subrequest budget exhausted");
+    this.name = "BudgetExhaustedError";
+  }
+}
+
+/**
+ * 하위 요청을 아끼기 위해 사용량과 원본은 메모리에 모았다가 flush()에서 한 번에 저장한다.
+ * 호출 1회 = fetch 1개. 시작할 때 설정·사용량 조회 2개, flush 때 D1 1개 + R2 1개.
+ */
+export function createYouTube(opts: { env: Env; runId: number; fetchFn?: typeof fetch; now?: () => Date; budget?: Budget }): YouTube {
   const { env, runId } = opts;
   const fetchFn = opts.fetchFn ?? fetch;
   const now = opts.now ?? (() => new Date());
-  const seq: Record<string, number> = {};
-  const state = { unitsUsed: 0, rawKeys: [] as string[] };
+  const budget = opts.budget ?? new Budget(1000);
+  const day = kstDate(now());
+  const state = { unitsUsed: 0, rawKeys: [] as string[], quotaHit: false };
+  const raw: RawEntry[] = [];
+  let ctx: Promise<{ limit: number; usedBefore: number }> | null = null;
+  const loadCtx = () =>
+    (ctx ??= (async () => {
+      budget.take(2);
+      const [{ yt_daily_unit_limit: limit }, usage] = await Promise.all([getSettings(env.DB), getUsage(env.DB, day)]);
+      return { limit, usedBefore: usage.yt_units };
+    })());
 
   async function call(kind: string, params: Record<string, string>, cost: number): Promise<any> {
-    const day = kstDate(now());
-    const { yt_daily_unit_limit: limit } = await getSettings(env.DB);
-    if (!(await canSpendUnits(env.DB, day, cost, limit))) throw new QuotaExceededError();
+    const { limit, usedBefore } = await loadCtx();
+    if (state.quotaHit || usedBefore + state.unitsUsed + cost > limit) throw new QuotaExceededError();
+    if (!budget.take(1)) throw new BudgetExhaustedError();
     const url = new URL(BASE + kind);
     for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
     url.searchParams.set("key", env.YOUTUBE_API_KEY);
     const res = await fetchFn(url.toString());
-    await addUsage(env.DB, day, { ytUnits: cost });
     state.unitsUsed += cost;
     const body: any = await res.json().catch(() => null);
     if (!res.ok) {
       const reasons: string[] = (body?.error?.errors ?? []).map((e: any) => e?.reason);
       if (res.status === 403 && reasons.some((r) => r === "quotaExceeded" || r === "dailyLimitExceeded")) {
-        await setUnitsAtLeast(env.DB, day, limit);
+        state.quotaHit = true;
         throw new QuotaExceededError();
       }
       if (res.status === 404) throw new NotFoundError(`${kind}: ${reasons.join(",") || "not found"}`);
       throw new Error(`youtube ${kind} ${res.status}: ${body?.error?.message ?? ""}`);
     }
-    seq[kind] = (seq[kind] ?? 0) + 1;
-    state.rawKeys.push(await archiveRaw(env.DATA, day, runId, kind, body, seq[kind]));
+    raw.push({ kind, params, body });
     return body;
+  }
+
+  async function flush(): Promise<void> {
+    if (state.unitsUsed > 0) await addUsage(env.DB, day, { ytUnits: state.unitsUsed });
+    if (state.quotaHit) await setUnitsAtLeast(env.DB, day, (await loadCtx()).limit);
+    const key = await archiveRaw(env.DATA, day, runId, raw.splice(0));
+    if (key) state.rawKeys.push(key);
+    state.unitsUsed = 0;
   }
 
   function checkIds(ids: string[]) {
@@ -71,6 +101,7 @@ export function createYouTube(opts: { env: Env; runId: number; fetchFn?: typeof 
     get rawKeys() {
       return state.rawKeys;
     },
+    flush,
     async channels(p) {
       const params: Record<string, string> = { part: "snippet,statistics,contentDetails", maxResults: "50" };
       if (p.id) {
