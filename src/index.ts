@@ -29,6 +29,10 @@ app.route("/api/videos", videos);
 app.route("/api/overview", overview);
 app.route("/api/status", status);
 app.route("/api/settings", settingsApi);
+app.all("/api/*", (c) => c.json({ error: "not found" }, 404));
+
+// 정적 대시보드. 배포 환경에서는 /api/* 외의 요청을 Cloudflare가 바로 처리하고, 이 경로는 예비용이다.
+app.get("*", (c) => c.env.ASSETS.fetch(c.req.raw));
 
 async function scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
   ctx.waitUntil(runScheduled(env, new Date(controller.scheduledTime)));

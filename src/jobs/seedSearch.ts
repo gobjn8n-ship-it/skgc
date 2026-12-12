@@ -25,7 +25,7 @@ export async function seedSearch(ctx: JobCtx): Promise<{ items: number }> {
   const publishedAfter = new Date(Date.parse(now) - 7 * 86400000).toISOString().replace(/\.\d{3}Z$/, "Z");
   for (const kw of due.results) {
     try {
-      const found = await ctx.yt.search({ q: kw.keyword, publishedAfter, regionCode: settings.region, maxResults: settings.seed_results });
+      const found = await ctx.yt.search({ q: kw.keyword, publishedAfter, regionCode: settings.region, maxResults: Math.min(Math.max(settings.seed_results, 1), 50) });
       const videoIds = [...new Set(found.map((x) => x.id?.videoId).filter(Boolean))] as string[];
       const vids = (await ctx.yt.videos(videoIds.slice(0, 50))).map((v) => normalizeVideo(v, settings.short_max_sec, now));
       if (vids.length && budget.take(1)) ctx.meta.push(await upsertVideos(env.DB, vids, "seed", now));

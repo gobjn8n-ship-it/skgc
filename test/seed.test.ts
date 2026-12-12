@@ -80,3 +80,13 @@ describe("keywords & groups API", () => {
     expect((await SELF.fetch(`https://x/api/groups/${encodeURIComponent("맛집")}`, { method: "DELETE" })).status).toBe(200);
   });
 });
+
+describe("seed_results clamp", () => {
+  it("never asks YouTube for more than 50 results", async () => {
+    await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('seed_results', '80')").run();
+    await addKeyword("다이소");
+    const f = seedRoutes();
+    await runScheduled(env, T0, { fetchFn: f.fn });
+    expect(f.calls.find((u) => u.pathname.endsWith("search"))!.searchParams.get("maxResults")).toBe("50");
+  });
+});
