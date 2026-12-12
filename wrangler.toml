@@ -1,0 +1,25 @@
+name = "hot-video-finder"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "hot-video-db"
+database_id = "00000000-0000-0000-0000-000000000000" # REPLACE_BY_SETUP
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "DATA"
+bucket_name = "hot-video-data"
+
+[triggers]
+crons = ["*/15 * * * *"]
+
+[vars]
+AUTH_ENABLED = "false"
