@@ -3,6 +3,7 @@
 여행·쇼핑 쇼츠 제작을 위해 **경쟁 채널의 새 영상 중 평소보다 잘 되는 영상(아웃라이어)과 급상승 영상**을 매일 보여 주는 개인용 대시보드입니다.
 
 - Cloudflare Worker 하나가 15분마다 수집하고, D1(검색용)과 R2(원본 보관)에 저장합니다.
+- 쿠팡 상품으로 카드뉴스를 만드는 프로그램은 따로 있습니다: [`cardnews/`](cardnews/README.md)
 - 유튜브 공식 API만 사용합니다(무료, 하루 10,000유닛).
 - 설계: `docs/superpowers/specs/2026-12-12-phase1-youtube-competitor-tracker-design.md`
 

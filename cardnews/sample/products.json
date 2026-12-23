@@ -1,0 +1,42 @@
+[
+  {
+    "name": "예시 스테인리스 보온 텀블러, 크림화이트, 500ml, 1개",
+    "price": 18900,
+    "url": "https://example.com/product/1",
+    "image": "",
+    "rocket": true,
+    "freeShipping": false
+  },
+  {
+    "name": "예시 손잡이 대용량 텀블러 빨대 세트, 스카이블루, 1.2L, 1개",
+    "price": 32500,
+    "url": "https://example.com/product/2",
+    "image": "",
+    "rocket": true,
+    "freeShipping": false
+  },
+  {
+    "name": "예시 원터치 보온병, 네이비, 350ml, 1개",
+    "price": 15800,
+    "url": "https://example.com/product/3",
+    "image": "",
+    "rocket": false,
+    "freeShipping": true
+  },
+  {
+    "name": "예시 유리 머그컵 뚜껑 포함, 투명, 400ml, 2개",
+    "price": 12900,
+    "url": "https://example.com/product/4",
+    "image": "",
+    "rocket": false,
+    "freeShipping": false
+  },
+  {
+    "name": "예시 접이식 실리콘 휴대용 컵, 코랄, 350ml, 1개",
+    "price": 9900,
+    "url": "https://example.com/product/5",
+    "image": "",
+    "rocket": false,
+    "freeShipping": true
+  }
+]
